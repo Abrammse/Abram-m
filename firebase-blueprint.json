@@ -1,0 +1,347 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized administrator account linked to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "GameSettings": {
+      "title": "GameSettings",
+      "description": "Global Secret Santa game configuration and active round reference.",
+      "type": "object",
+      "properties": {
+        "gameEnabled": {
+          "type": "boolean"
+        },
+        "drawsPaused": {
+          "type": "boolean"
+        },
+        "activeRoundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "gameTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "welcomeMessage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameEnabled", "drawsPaused", "activeRoundId", "gameTitle", "welcomeMessage", "updatedAt"]
+    },
+    "GameRound": {
+      "title": "GameRound",
+      "description": "A Secret Santa round tracking status and aggregate draw counts.",
+      "type": "object",
+      "properties": {
+        "roundName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "completed"]
+        },
+        "totalServants": {
+          "type": "integer"
+        },
+        "drawsCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roundName", "status", "totalServants", "drawsCount", "createdAt"]
+    },
+    "Servant": {
+      "title": "Servant",
+      "description": "Registered church servant profile visible for selection.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "photoUrl", "isActive", "createdAt", "updatedAt"]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Tracks a servant's completed draw status for a specific round without revealing their recipient.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "servantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "servantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "deviceHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "hasDrawn": {
+          "type": "boolean"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roundId", "servantId", "servantName", "deviceHash", "hasDrawn", "completedAt"]
+    },
+    "PoolSlot": {
+      "title": "PoolSlot",
+      "description": "Availability state of a servant as a potential recipient inside a round.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "servantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "servantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "servantPhotoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "claimed"]
+        },
+        "claimedByDrawId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "hasCompletedDraw": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roundId", "servantId", "servantName", "servantPhotoUrl", "status", "claimedByDrawId", "hasCompletedDraw", "updatedAt"]
+    },
+    "Draw": {
+      "title": "Draw",
+      "description": "Master Secret Santa assignment readable strictly by administrators.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "participantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "participantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "receiptKey": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "recipientPhotoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roundId", "participantId", "participantName", "receiptKey", "recipientId", "recipientName", "recipientPhotoUrl", "confirmed", "createdAt"]
+    },
+    "DrawReceipt": {
+      "title": "DrawReceipt",
+      "description": "Private non-listable draw receipt keyed by a 256-bit device secret so a participant can restore only their own result.",
+      "type": "object",
+      "properties": {
+        "drawId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "participantId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "participantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "recipientPhotoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["drawId", "roundId", "participantId", "participantName", "recipientId", "recipientName", "recipientPhotoUrl", "confirmed", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized admin registry."
+    },
+    "/game_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GameSettings" },
+      "description": "Singleton game settings document at /game_settings/main."
+    },
+    "/game_rounds/{roundId}": {
+      "schema": { "$ref": "#/entities/GameRound" },
+      "description": "Secret Santa game rounds."
+    },
+    "/servants/{servantId}": {
+      "schema": { "$ref": "#/entities/Servant" },
+      "description": "Active servant directory."
+    },
+    "/participants/{participantDocId}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Per-round servant draw completion lock."
+    },
+    "/round_pool/{roundId}/slots/{slotServantId}": {
+      "schema": { "$ref": "#/entities/PoolSlot" },
+      "description": "Available recipient pool for atomic draw locking."
+    },
+    "/draws/{drawId}": {
+      "schema": { "$ref": "#/entities/Draw" },
+      "description": "Admin-only master table of Secret Santa draw results."
+    },
+    "/my_receipts/{receiptKey}": {
+      "schema": { "$ref": "#/entities/DrawReceipt" },
+      "description": "Non-listable 256-bit secret receipt allowing a participant to view only their own saved result."
+    }
+  }
+}

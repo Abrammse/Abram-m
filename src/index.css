@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Cairo', system-ui, sans-serif;
+    --font-body: 'Tajawal', 'Cairo', system-ui, sans-serif;
+    --color-pine-950: #05140e;
+    --color-pine-900: #092118;
+    --color-pine-800: #0f3224;
+    --color-crimson-700: #991b1b;
+    --color-crimson-600: #b91c1c;
+    --color-gold-500: #d4a537;
+    --color-gold-400: #e8be59;
+    --color-snow-50: #fbf9f4;
+  }
+
+  html {
+    font-family: var(--font-body);
+    direction: rtl;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift, 24px), 108vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.snowflake {
+  animation: snowfall var(--snow-duration, 12s) linear var(--snow-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.twinkle-light {
+  animation: twinkle var(--twinkle-duration, 2.8s) ease-in-out var(--twinkle-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake,
+  .twinkle-light {
+    animation: none;
+  }
+}

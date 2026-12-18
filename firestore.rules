@@ -1,0 +1,331 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny Everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Security Primitives
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryGoogleAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'drapple764@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryGoogleAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+
+    function isValidAdmin(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(data.uid) && data.uid == uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGameSettings(data) {
+      return data.keys().hasAll(['gameEnabled', 'drawsPaused', 'activeRoundId', 'gameTitle', 'welcomeMessage', 'updatedAt']) &&
+        data.keys().hasOnly(['gameEnabled', 'drawsPaused', 'activeRoundId', 'gameTitle', 'welcomeMessage', 'updatedAt']) &&
+        data.gameEnabled is bool &&
+        data.drawsPaused is bool &&
+        isValidId(data.activeRoundId) &&
+        data.gameTitle is string && data.gameTitle.size() >= 2 && data.gameTitle.size() <= 120 &&
+        data.welcomeMessage is string && data.welcomeMessage.size() >= 2 && data.welcomeMessage.size() <= 400 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGameRound(data) {
+      return data.keys().hasAll(['roundName', 'status', 'totalServants', 'drawsCount', 'createdAt', 'completedAt']) &&
+        data.keys().hasOnly(['roundName', 'status', 'totalServants', 'drawsCount', 'createdAt', 'completedAt']) &&
+        data.roundName is string && data.roundName.size() >= 2 && data.roundName.size() <= 100 &&
+        data.status is string && data.status in ['active', 'paused', 'completed'] &&
+        data.totalServants is int && data.totalServants >= 0 && data.totalServants <= 500 &&
+        data.drawsCount is int && data.drawsCount >= 0 && data.drawsCount <= 500 &&
+        data.createdAt is timestamp &&
+        (data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isValidServant(data) {
+      return data.keys().hasAll(['name', 'photoUrl', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'photoUrl', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.photoUrl is string && data.photoUrl.size() <= 500 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll(['roundId', 'servantId', 'servantName', 'deviceHash', 'hasDrawn', 'completedAt']) &&
+        data.keys().hasOnly(['roundId', 'servantId', 'servantName', 'deviceHash', 'hasDrawn', 'completedAt']) &&
+        isValidId(data.roundId) &&
+        isValidId(data.servantId) &&
+        data.servantName is string && data.servantName.size() >= 2 && data.servantName.size() <= 80 &&
+        isValidHash(data.deviceHash) &&
+        data.hasDrawn is bool &&
+        data.completedAt is timestamp;
+    }
+
+    function isValidPoolSlot(data, roundId, slotServantId) {
+      return data.keys().hasAll(['roundId', 'servantId', 'servantName', 'servantPhotoUrl', 'status', 'hasCompletedDraw', 'updatedAt']) &&
+        data.keys().hasOnly(['roundId', 'servantId', 'servantName', 'servantPhotoUrl', 'status', 'claimedByDrawId', 'hasCompletedDraw', 'updatedAt']) &&
+        isValidId(data.roundId) && data.roundId == roundId &&
+        isValidId(data.servantId) && data.servantId == slotServantId &&
+        data.servantName is string && data.servantName.size() >= 2 && data.servantName.size() <= 80 &&
+        data.servantPhotoUrl is string && data.servantPhotoUrl.size() <= 500 &&
+        data.status is string && data.status in ['available', 'claimed'] &&
+        (!('claimedByDrawId' in data) || (data.claimedByDrawId is string && data.claimedByDrawId.size() <= 256)) &&
+        data.hasCompletedDraw is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDraw(data) {
+      return data.keys().hasAll(['roundId', 'participantId', 'participantName', 'receiptKey', 'recipientId', 'recipientName', 'recipientPhotoUrl', 'confirmed', 'createdAt']) &&
+        data.keys().hasOnly(['roundId', 'participantId', 'participantName', 'receiptKey', 'recipientId', 'recipientName', 'recipientPhotoUrl', 'confirmed', 'createdAt']) &&
+        isValidId(data.roundId) &&
+        isValidId(data.participantId) &&
+        data.participantName is string && data.participantName.size() >= 2 && data.participantName.size() <= 80 &&
+        isValidHash(data.receiptKey) &&
+        isValidId(data.recipientId) &&
+        data.participantId != data.recipientId &&
+        data.recipientName is string && data.recipientName.size() >= 2 && data.recipientName.size() <= 80 &&
+        data.recipientPhotoUrl is string && data.recipientPhotoUrl.size() <= 500 &&
+        data.confirmed is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDrawReceipt(data) {
+      return data.keys().hasAll(['drawId', 'roundId', 'participantId', 'participantName', 'recipientId', 'recipientName', 'recipientPhotoUrl', 'confirmed', 'createdAt']) &&
+        data.keys().hasOnly(['drawId', 'roundId', 'participantId', 'participantName', 'recipientId', 'recipientName', 'recipientPhotoUrl', 'confirmed', 'createdAt']) &&
+        isValidId(data.drawId) &&
+        isValidId(data.roundId) &&
+        isValidId(data.participantId) &&
+        data.drawId == data.roundId + '_' + data.participantId &&
+        data.participantName is string && data.participantName.size() >= 2 && data.participantName.size() <= 80 &&
+        isValidId(data.recipientId) &&
+        data.participantId != data.recipientId &&
+        data.recipientName is string && data.recipientName.size() >= 2 && data.recipientName.size() <= 80 &&
+        data.recipientPhotoUrl is string && data.recipientPhotoUrl.size() <= 500 &&
+        data.confirmed is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isPrimaryGoogleAdmin() && isValidId(uid) && isValidAdmin(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if isPrimaryGoogleAdmin() && isValidId(uid) && isValidAdmin(incoming(), uid) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isPrimaryGoogleAdmin() && isValidId(uid);
+    }
+
+    match /game_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(settingId) && settingId == 'main' &&
+        isValidGameSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settingId) && settingId == 'main' &&
+        isValidGameSettings(incoming()) && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['gameEnabled', 'drawsPaused', 'activeRoundId', 'gameTitle', 'welcomeMessage', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /game_rounds/{roundId} {
+      allow get: if isValidId(roundId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(roundId) &&
+        isValidGameRound(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().drawsCount == 0 &&
+        incoming().completedAt == null;
+      allow update: if isValidId(roundId) &&
+        isValidGameRound(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['roundName', 'status', 'totalServants', 'drawsCount', 'completedAt'])) ||
+          (
+            existing().status == 'active' &&
+            incoming().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['drawsCount']) &&
+            incoming().drawsCount == existing().drawsCount + 1
+          )
+        );
+      allow delete: if isAdmin() && isValidId(roundId);
+    }
+
+    match /servants/{servantId} {
+      allow get: if isValidId(servantId) && (resource == null || existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isAdmin() && isValidId(servantId) &&
+        isValidServant(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(servantId) &&
+        isValidServant(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoUrl', 'isActive', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(servantId);
+    }
+
+    match /participants/{participantDocId} {
+      // Non-sensitive participation lock (no recipient data stored here)
+      allow get: if isValidId(participantDocId);
+      allow list: if isAdmin();
+      allow create: if isValidId(participantDocId) &&
+        isValidParticipant(incoming()) &&
+        participantDocId == incoming().roundId + '_' + incoming().servantId &&
+        incoming().hasDrawn == true &&
+        incoming().completedAt == request.time &&
+        get(/databases/$(database)/documents/game_settings/main).data.gameEnabled == true &&
+        get(/databases/$(database)/documents/game_settings/main).data.drawsPaused == false &&
+        get(/databases/$(database)/documents/game_settings/main).data.activeRoundId == incoming().roundId &&
+        exists(/databases/$(database)/documents/servants/$(incoming().servantId)) &&
+        get(/databases/$(database)/documents/servants/$(incoming().servantId)).data.isActive == true &&
+        existsAfter(/databases/$(database)/documents/draws/$(participantDocId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(participantDocId);
+    }
+
+    match /round_pool/{roundId}/slots/{slotServantId} {
+      // Participants can ONLY see available slots; claimed slots are hidden from non-admins
+      allow get: if isValidId(roundId) && isValidId(slotServantId) && (
+        resource == null ||
+        existing().status == 'available' ||
+        isAdmin()
+      );
+      allow list: if isValidId(roundId) && (resource.data.status == 'available' || isAdmin());
+      allow create: if isAdmin() && isValidId(roundId) && isValidId(slotServantId) &&
+        isValidPoolSlot(incoming(), roundId, slotServantId) &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/game_rounds/$(roundId));
+      allow update: if isValidId(roundId) && isValidId(slotServantId) &&
+        isValidPoolSlot(incoming(), roundId, slotServantId) &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/game_rounds/$(roundId)) && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['servantName', 'servantPhotoUrl', 'status', 'claimedByDrawId', 'hasCompletedDraw', 'updatedAt'])) ||
+          (
+            // Action 1: Claim available recipient atomically with draw creation (non-self)
+            existing().status == 'available' &&
+            incoming().status == 'claimed' &&
+            incoming().claimedByDrawId.size() > 0 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByDrawId', 'updatedAt']) &&
+            get(/databases/$(database)/documents/game_rounds/$(roundId)).data.status == 'active' &&
+            getAfter(/databases/$(database)/documents/draws/$(incoming().claimedByDrawId)).data.recipientId == slotServantId &&
+            getAfter(/databases/$(database)/documents/draws/$(incoming().claimedByDrawId)).data.participantId != slotServantId
+          ) ||
+          (
+            // Action 2: Mark own slot as having completed draw (for deadlock prevention)
+            existing().hasCompletedDraw == false &&
+            incoming().hasCompletedDraw == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['hasCompletedDraw', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/draws/$(roundId + '_' + slotServantId))
+          )
+        );
+      allow delete: if isAdmin() && isValidId(roundId) && isValidId(slotServantId);
+    }
+
+    match /draws/{drawId} {
+      // STRICT CONFIDENTIALITY: Only Admin can read or list master draws table!
+      allow get: if isAdmin() && isValidId(drawId);
+      allow list: if isAdmin();
+      allow create: if isValidId(drawId) &&
+        isValidDraw(incoming()) &&
+        drawId == incoming().roundId + '_' + incoming().participantId &&
+        incoming().participantId != incoming().recipientId &&
+        incoming().confirmed == false &&
+        incoming().createdAt == request.time &&
+        get(/databases/$(database)/documents/game_settings/main).data.gameEnabled == true &&
+        get(/databases/$(database)/documents/game_settings/main).data.drawsPaused == false &&
+        get(/databases/$(database)/documents/game_settings/main).data.activeRoundId == incoming().roundId &&
+        exists(/databases/$(database)/documents/servants/$(incoming().participantId)) &&
+        get(/databases/$(database)/documents/servants/$(incoming().participantId)).data.isActive == true &&
+        !exists(/databases/$(database)/documents/participants/$(drawId)) &&
+        existsAfter(/databases/$(database)/documents/participants/$(drawId)) &&
+        get(/databases/$(database)/documents/round_pool/$(incoming().roundId)/slots/$(incoming().recipientId)).data.status == 'available' &&
+        get(/databases/$(database)/documents/round_pool/$(incoming().roundId)/slots/$(incoming().recipientId)).data.servantName == incoming().recipientName &&
+        getAfter(/databases/$(database)/documents/round_pool/$(incoming().roundId)/slots/$(incoming().recipientId)).data.status == 'claimed' &&
+        existsAfter(/databases/$(database)/documents/my_receipts/$(incoming().receiptKey));
+      allow update: if isValidId(drawId) &&
+        isValidDraw(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().roundId == existing().roundId &&
+        incoming().participantId == existing().participantId &&
+        incoming().participantName == existing().participantName &&
+        incoming().receiptKey == existing().receiptKey &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().recipientName == existing().recipientName &&
+        incoming().recipientPhotoUrl == existing().recipientPhotoUrl &&
+        existing().confirmed == false &&
+        incoming().confirmed == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['confirmed']);
+      allow delete: if isAdmin() && isValidId(drawId);
+    }
+
+    match /my_receipts/{receiptKey} {
+      // Zero-knowledge private receipt: un-listable, accessible only by 256-bit secret key
+      allow get: if isValidHash(receiptKey);
+      allow list: if false;
+      allow create: if isValidHash(receiptKey) &&
+        isValidDrawReceipt(incoming()) &&
+        incoming().confirmed == false &&
+        incoming().createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/draws/$(incoming().drawId)).data.receiptKey == receiptKey &&
+        getAfter(/databases/$(database)/documents/draws/$(incoming().drawId)).data.recipientId == incoming().recipientId &&
+        getAfter(/databases/$(database)/documents/draws/$(incoming().drawId)).data.participantId == incoming().participantId;
+      allow update: if isValidHash(receiptKey) &&
+        isValidDrawReceipt(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().drawId == existing().drawId &&
+        incoming().roundId == existing().roundId &&
+        incoming().participantId == existing().participantId &&
+        incoming().participantName == existing().participantName &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().recipientName == existing().recipientName &&
+        incoming().recipientPhotoUrl == existing().recipientPhotoUrl &&
+        existing().confirmed == false &&
+        incoming().confirmed == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['confirmed']);
+      allow delete: if isAdmin() && isValidHash(receiptKey);
+    }
+  }
+}

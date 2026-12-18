@@ -1,0 +1,6 @@
+{
+  "name": "سيكريت سانتا – عجلة الحظ",
+  "description": "تطبيق لعبة سيكريت سانتا وعجلة الحظ لخدام فصل خامسة بمناسبة عيد الميلاد المجيد، بنظام سحب عشوائي آمن وقاعدة بيانات حقيقية ولوحة تحكم للأدمن.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
