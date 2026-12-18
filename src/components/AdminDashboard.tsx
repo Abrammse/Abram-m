@@ -234,7 +234,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!file) return;
     setUploadingPhoto(true);
     try {
-      const dataUrl = await resizeImageToDataUrl(file, 420);
+      const dataUrl = await resizeImageToDataUrl(file, 260);
       const uploadedUrl = await uploadServantPhoto(dataUrl);
       setFormPhotoUrl(uploadedUrl);
       showToast('success', 'تم رفع الصورة الشخصية بنجاح.');

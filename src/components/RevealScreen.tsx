@@ -63,16 +63,14 @@ export const RevealScreen: React.FC<RevealScreenProps> = ({
               <span>تبديل خادم (للتجربة)</span>
             </button>
           )}
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#0d271d]/90 hover:bg-[#133829] border border-[#d4a537]/25 px-3 text-xs font-semibold text-[#f3d27a] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>لوحة الأدمن</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#0d271d]/90 hover:bg-[#133829] border border-[#d4a537]/25 px-3 text-xs font-semibold text-[#f3d27a] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>لوحة الأدمن</span>
+          </button>
         </div>
       </header>
 

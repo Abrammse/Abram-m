@@ -118,6 +118,24 @@
       },
       "required": ["name", "photoUrl", "isActive", "createdAt", "updatedAt"]
     },
+    "ServantPhoto": {
+      "title": "ServantPhoto",
+      "description": "Compressed servant portrait stored in Firestore so photos work across Vercel, Netlify, and all devices without a file server.",
+      "type": "object",
+      "properties": {
+        "dataUrl": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 180000,
+          "pattern": "^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dataUrl", "createdAt"]
+    },
     "Participant": {
       "title": "Participant",
       "description": "Tracks a servant's completed draw status for a specific round without revealing their recipient.",
@@ -326,6 +344,10 @@
     "/servants/{servantId}": {
       "schema": { "$ref": "#/entities/Servant" },
       "description": "Active servant directory."
+    },
+    "/servant_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/ServantPhoto" },
+      "description": "Cloud-stored compressed servant portrait thumbnails."
     },
     "/participants/{participantDocId}": {
       "schema": { "$ref": "#/entities/Participant" },

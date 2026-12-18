@@ -8,6 +8,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -30,7 +31,6 @@ import {
 } from './crypto.ts';
 import {
   db,
-  getFreshIdToken,
   handleFirestoreError,
   OperationType,
 } from './firebase.ts';
@@ -195,22 +195,72 @@ export async function fetchAllServantsAdmin(): Promise<Servant[]> {
   }
 }
 
-export async function uploadServantPhoto(dataUrl: string): Promise<string> {
-  const token = await getFreshIdToken();
-  const response = await fetch('/api/uploads', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ dataUrl }),
-  });
+const FS_PHOTO_PREFIX = 'fs-photo://';
+const SAFE_DATA_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const photoDataCache = new Map<string, string>();
+const inFlightPhotoReads = new Map<string, Promise<string | null>>();
 
-  const payload = (await response.json()) as { url?: string; error?: string };
-  if (!response.ok || !payload.url) {
-    throw new Error(payload.error || 'تعذر رفع الصورة على السيرفر.');
+export function getCachedServantPhoto(photoUrl?: string): string | null {
+  if (!photoUrl || !photoUrl.startsWith(FS_PHOTO_PREFIX)) return null;
+  const photoId = photoUrl.slice(FS_PHOTO_PREFIX.length);
+  return photoDataCache.get(photoId) ?? null;
+}
+
+export async function resolveServantPhotoUrl(photoUrl: string): Promise<string | null> {
+  if (!photoUrl.startsWith(FS_PHOTO_PREFIX)) {
+    return photoUrl;
   }
-  return payload.url;
+  const photoId = photoUrl.slice(FS_PHOTO_PREFIX.length);
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(photoId)) {
+    return null;
+  }
+
+  const cached = photoDataCache.get(photoId);
+  if (cached) return cached;
+
+  const pending = inFlightPhotoReads.get(photoId);
+  if (pending) return pending;
+
+  const loadPromise = (async () => {
+    try {
+      const snap = await getDoc(doc(db, 'servant_photos', photoId));
+      if (!snap.exists()) return null;
+      const raw = snap.data()?.dataUrl;
+      if (typeof raw === 'string' && SAFE_DATA_IMAGE_RE.test(raw)) {
+        photoDataCache.set(photoId, raw);
+        return raw;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      inFlightPhotoReads.delete(photoId);
+    }
+  })();
+
+  inFlightPhotoReads.set(photoId, loadPromise);
+  return loadPromise;
+}
+
+export async function uploadServantPhoto(dataUrl: string): Promise<string> {
+  if (!SAFE_DATA_IMAGE_RE.test(dataUrl)) {
+    throw new Error('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.');
+  }
+  if (dataUrl.length > 180000) {
+    throw new Error('حجم الصورة كبير جدًا بعد الضغط. جرّب اختيار صورة أخرى.');
+  }
+
+  const photoId = generateSafeId('pho');
+  try {
+    await setDoc(doc(db, 'servant_photos', photoId), {
+      dataUrl,
+      createdAt: serverTimestamp(),
+    });
+    photoDataCache.set(photoId, dataUrl);
+    return `${FS_PHOTO_PREFIX}${photoId}`;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `servant_photos/${photoId}`);
+  }
 }
 
 export async function addServantAdmin(

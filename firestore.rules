@@ -90,6 +90,16 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidServantPhoto(data) {
+      return data.keys().hasAll(['dataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['dataUrl', 'createdAt']) &&
+        data.dataUrl is string &&
+        data.dataUrl.size() >= 30 &&
+        data.dataUrl.size() <= 180000 &&
+        data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+        data.createdAt is timestamp;
+    }
+
     function isValidParticipant(data) {
       return data.keys().hasAll(['roundId', 'servantId', 'servantName', 'deviceHash', 'hasDrawn', 'completedAt']) &&
         data.keys().hasOnly(['roundId', 'servantId', 'servantName', 'deviceHash', 'hasDrawn', 'completedAt']) &&
@@ -205,6 +215,16 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoUrl', 'isActive', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(servantId);
+    }
+
+    match /servant_photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(photoId) &&
+        isValidServantPhoto(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(photoId);
     }
 
     match /participants/{participantDocId} {

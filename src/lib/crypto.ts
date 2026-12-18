@@ -30,7 +30,7 @@ export function secureRandomInt(maxExclusive: number): number {
   return value % maxExclusive;
 }
 
-export async function resizeImageToDataUrl(file: File, maxSize = 420): Promise<string> {
+export async function resizeImageToDataUrl(file: File, maxSize = 260): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('يرجى اختيار ملف صورة صالح.');
   }
@@ -57,7 +57,17 @@ export async function resizeImageToDataUrl(file: File, maxSize = 420): Promise<s
           return;
         }
         ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
-        resolve(canvas.toDataURL('image/jpeg', 0.86));
+        let result = canvas.toDataURL('image/jpeg', 0.76);
+        if (result.length > 150000) {
+          result = canvas.toDataURL('image/jpeg', 0.56);
+        }
+        if (result.length > 175000) {
+          canvas.width = 180;
+          canvas.height = 180;
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, 180, 180);
+          result = canvas.toDataURL('image/jpeg', 0.55);
+        }
+        resolve(result);
       };
       img.src = String(reader.result);
     };

@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Gift } from 'lucide-react';
+import {
+  getCachedServantPhoto,
+  resolveServantPhotoUrl,
+} from '../lib/gameService.ts';
 
 interface SafeImageProps {
   src?: string;
@@ -8,13 +12,62 @@ interface SafeImageProps {
   className?: string;
 }
 
+const FS_PHOTO_PREFIX = 'fs-photo://';
+
+function isSafeRenderableSrc(value: string): boolean {
+  if (value.startsWith('/') && !value.startsWith('//')) return true;
+  if (/^https?:\/\//i.test(value)) return true;
+  if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) return true;
+  return false;
+}
+
 export const SafeImage: React.FC<SafeImageProps> = ({
   src,
   alt,
   fallbackLabel,
   className = '',
 }) => {
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
+    if (!src) return null;
+    if (src.startsWith(FS_PHOTO_PREFIX)) {
+      return getCachedServantPhoto(src);
+    }
+    return isSafeRenderableSrc(src) ? src : null;
+  });
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+
+    if (!src) {
+      setResolvedSrc(null);
+      return;
+    }
+
+    if (src.startsWith(FS_PHOTO_PREFIX)) {
+      const cached = getCachedServantPhoto(src);
+      if (cached) {
+        setResolvedSrc(cached);
+        return;
+      }
+      setResolvedSrc(null);
+      void resolveServantPhotoUrl(src).then((dataUrl) => {
+        if (!active) return;
+        if (dataUrl && isSafeRenderableSrc(dataUrl)) {
+          setResolvedSrc(dataUrl);
+        } else {
+          setFailed(true);
+        }
+      });
+    } else {
+      setResolvedSrc(isSafeRenderableSrc(src) ? src : null);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [src]);
 
   const initials = (fallbackLabel || alt)
     .trim()
@@ -23,7 +76,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
     .map((word) => word[0] || '')
     .join('');
 
-  if (!src || failed) {
+  if (!resolvedSrc || failed) {
     return (
       <div
         role="img"
@@ -43,7 +96,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
