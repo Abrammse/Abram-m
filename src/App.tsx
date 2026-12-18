@@ -183,16 +183,23 @@ function SecretSantaApp() {
   }, [loadingInitial, settings.activeRoundId, loadServantsDirectory, refreshSlots]);
 
   const handleToggleSound = () => {
+    if (soundEnabled && !soundEngine.isUnlocked()) {
+      soundEngine.unlock();
+      soundEngine.playJingle();
+      return;
+    }
     const next = !soundEnabled;
     setSoundEnabled(next);
     soundEngine.setEnabled(next);
     if (next) {
+      soundEngine.unlock();
       soundEngine.playJingle();
     }
   };
 
   const handleStartAdventure = async () => {
     if (soundEnabled) {
+      soundEngine.unlock();
       soundEngine.playJingle();
     }
 

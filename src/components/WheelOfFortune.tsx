@@ -98,6 +98,9 @@ export const WheelOfFortune: React.FC<WheelOfFortuneProps> = ({
 
   const handleSpin = async () => {
     if (isSpinning || isLockingDraw) return;
+    // Unlock iOS/mobile audio synchronously inside the tap gesture before any await
+    soundEngine.unlock();
+    soundEngine.stopBackgroundMusic();
     setErrorMsg(null);
 
     if (!settings.gameEnabled || settings.drawsPaused) {
